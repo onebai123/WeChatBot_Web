@@ -8,31 +8,30 @@ export const API_PROVIDERS = [
 ] as const
 
 // WeAPIs 专用模型列表
+// 已与 WeChatBot（bot-3.34）的 fixedWeapiModels 同步：顺序、模型名、* 收费标识保持一致。
+// 带 * 的模型收费较高；首次使用推荐 gemini-3.8-flash。
 export const WEAPI_MODELS = [
-  { value: 'deepseek-v3-0324', text: 'deepseek-v3-0324 (推荐)' },
-  { value: 'gemini-2.5-pro', text: 'gemini-2.5-pro * (推荐，体验感更好)' },
-  { value: 'gemini-3-pro', text: 'gemini-3-pro * (推荐)' },
-  { value: 'gemini-2.0-flash-exp', text: 'gemini-2.0-flash-exp (推荐)' },
-  { value: 'claude-sonnet-4-5-20250929', text: 'claude-sonnet-4-5-20250929 * (推荐)' },
-  { value: 'gemini-2.5-pro-06-05', text: 'gemini-2.5-pro-06-05 *' },
-  { value: 'gemini-2.5-pro-exp-03-25', text: 'gemini-2.5-pro-exp-03-25 *' },
-  { value: 'gemini-2.5-pro-05-06', text: 'gemini-2.5-pro-05-06 *' },
-  { value: 'gemini-2.5-flash', text: 'gemini-2.5-flash' },
-  { value: 'claude-3-7-sonnet-20250219', text: 'claude-3-7-sonnet-20250219 *' },
-  { value: 'claude-sonnet-4-20250514', text: 'claude-sonnet-4-20250514 *' },
-  { value: 'doubao-pro-256k-241115', text: '豆包 doubao-pro-256k-241115' },
-  { value: 'deepseek-ai/DeepSeek-V3', text: 'deepseek-ai/DeepSeek-V3' },
-  { value: 'deepseek-ai/DeepSeek-R1', text: 'deepseek-ai/DeepSeek-R1' },
-  { value: 'deepseek-r1-searching', text: 'deepseek-r1-searching (带联网功能)' },
-  { value: 'claude-3-5-sonnet-20241022', text: 'claude-3-5-sonnet-20241022 *' },
-  { value: 'claude-3-5-haiku-20241022', text: 'claude-3-5-haiku-20241022' },
-  { value: 'gemini-2.0-flash-thinking-exp-1219', text: 'gemini-2.0-flash-thinking-exp-1219' },
-  { value: 'gpt-3.5-turbo', text: 'gpt-3.5-turbo' },
-  { value: 'o4-mini', text: 'o4-mini' },
-  { value: 'gpt-4o', text: 'gpt-4o *' },
-  { value: 'gpt-4.1', text: 'gpt-4.1 *' },
+  { value: 'deepseek-v4.1-flash', text: 'deepseek-v4.1-flash' },
+  { value: 'deepseek-v4-pro', text: 'deepseek-v4-pro' },
+  { value: 'gemini-3.1-pro', text: 'gemini-3.1-pro *' },
+  { value: 'gemini-3.8-flash', text: 'gemini-3.8-flash (推荐)' },
+  { value: 'gemini-4-argon', text: 'gemini-4-argon *' },
+  { value: 'gemini-4-carbon', text: 'gemini-4-carbon *' },
+  { value: 'gemini-4-hydrogen', text: 'gemini-4-hydrogen *' },
+  { value: 'claude-sonnet-5-5', text: 'claude-sonnet-5-5' },
+  { value: 'claude-opus-5-5', text: 'claude-opus-5-5 *' },
+  { value: 'claude-haiku-4-5', text: 'claude-haiku-4-5' },
+  { value: 'gpt-5.6-terra', text: 'gpt-5.6-terra' },
+  { value: 'gpt-6.2-sol', text: 'gpt-6.2-sol *' },
+  { value: 'gpt-5.4', text: 'gpt-5.4' },
+  { value: 'gpt-4.1', text: 'gpt-4.1' },
   { value: 'gpt-4o-mini', text: 'gpt-4o-mini' },
-  { value: 'gpt-4.1-mini', text: 'gpt-4.1-mini' },
+  { value: 'doubao-seed-2-0-pro-260215', text: 'doubao-seed-2-0-pro-260215' },
+  { value: 'kimi-k3', text: 'kimi-k3 *' },
+  { value: 'glm-5.3', text: 'glm-5.3' },
+  { value: 'qwen3.8-max', text: 'qwen3.8-max' },
+  { value: 'deepseek-r1', text: 'deepseek-r1' },
+  { value: 'deepseek-v3-0324', text: 'deepseek-v3-0324' },
 ] as const
 
 // DeepSeek 官方模型列表
@@ -73,35 +72,11 @@ export function detectProvider(apiUrl: string): string {
 }
 
 // 模型选项列表 - 统一配置（兼容旧代码）
-export const MODEL_OPTIONS = [
-  { value: 'deepseek-v3-0324', text: 'deepseek-v3-0324 (推荐)' },
-  { value: 'gemini-2.5-pro', text: 'gemini-2.5-pro * (推荐)' },
-  { value: 'gemini-3-pro', text: 'gemini-3-pro * (推荐)' },
-  { value: 'gemini-2.0-flash-exp', text: 'gemini-2.0-flash-exp (推荐)' },
-  { value: 'claude-sonnet-4-5-20250929', text: 'claude-sonnet-4-5-20250929 * (推荐)' },
-  { value: 'gemini-2.5-pro-06-05', text: 'gemini-2.5-pro-06-05 *' },
-  { value: 'gemini-2.5-pro-exp-03-25', text: 'gemini-2.5-pro-exp-03-25 *' },
-  { value: 'gemini-2.5-pro-05-06', text: 'gemini-2.5-pro-05-06 *' },
-  { value: 'gemini-2.5-flash', text: 'gemini-2.5-flash' },
-  { value: 'claude-3-7-sonnet-20250219', text: 'claude-3-7-sonnet-20250219 *' },
-  { value: 'claude-sonnet-4-20250514', text: 'claude-sonnet-4-20250514 *' },
-  { value: 'doubao-pro-256k-241115', text: '豆包 doubao-pro-256k-241115' },
-  { value: 'deepseek-ai/DeepSeek-V3', text: 'deepseek-ai/DeepSeek-V3' },
-  { value: 'deepseek-ai/DeepSeek-R1', text: 'deepseek-ai/DeepSeek-R1' },
-  { value: 'deepseek-r1-searching', text: 'deepseek-r1-searching (联网)' },
-  { value: 'claude-3-5-sonnet-20241022', text: 'claude-3-5-sonnet-20241022 *' },
-  { value: 'claude-3-5-haiku-20241022', text: 'claude-3-5-haiku-20241022' },
-  { value: 'gemini-2.0-flash-thinking-exp-1219', text: 'gemini-2.0-flash-thinking-exp' },
-  { value: 'gpt-3.5-turbo', text: 'gpt-3.5-turbo' },
-  { value: 'o4-mini', text: 'o4-mini' },
-  { value: 'gpt-4o', text: 'gpt-4o *' },
-  { value: 'gpt-4.1', text: 'gpt-4.1 *' },
-  { value: 'gpt-4o-mini', text: 'gpt-4o-mini' },
-  { value: 'gpt-4.1-mini', text: 'gpt-4.1-mini' },
-] as const
+// 与 WEAPI_MODELS 共用同一份数据，避免两处列表再次各改一套（历史遗留重复）。
+export const MODEL_OPTIONS = WEAPI_MODELS
 
 // 默认模型
-export const DEFAULT_MODEL = 'deepseek-v3-0324'
+export const DEFAULT_MODEL = 'gemini-3.8-flash'
 
 // 获取模型显示文本
 export const getModelDisplayText = (model: string): string => {
