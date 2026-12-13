@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Settings, User, ChevronDown, ChevronLeft, Upload, Download, Palette, MoreHorizontal, FileText, Lock, HelpCircle, Eraser, Trash2, RotateCcw, MessageSquareX, Smartphone, Monitor, Check, Brain, Search, FileDown } from 'lucide-react'
+import { Settings, User, ChevronDown, ChevronLeft, Upload, Download, Palette, MoreHorizontal, FileText, Lock, HelpCircle, Eraser, Trash2, RotateCcw, MessageSquareX, Smartphone, Monitor, Check, Brain, Search, FileDown, Type, Minus, Plus } from 'lucide-react'
 import { usePersonaStore } from '@/store/personaStore'
 import { useConfigStore } from '@/store/configStore'
 import { useThemeStore } from '@/store/themeStore'
@@ -49,12 +49,13 @@ export function ChatHeader({
   showMenuButton,
 }: ChatHeaderProps) {
   const { personas, activePersonaId } = usePersonaStore()
-  const { gptConfig, userInfo } = useConfigStore()
+  const { gptConfig, userInfo, setGptConfig } = useConfigStore()
   const [showModelSelect, setShowModelSelect] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [showClearMenu, setShowClearMenu] = useState(false)
   const [showThemeMenu, setShowThemeMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
+  const [showFontMenu, setShowFontMenu] = useState(false)
   const { theme, setTheme } = useThemeStore()
   const { phoneMode, setPhoneMode } = useConfigStore()
 
@@ -132,6 +133,14 @@ export function ChatHeader({
                     <Palette className="w-6 h-6 text-white" />
                   </div>
                   <span className="text-xs text-[var(--theme-text-secondary)]">主题</span>
+                </button>
+                {/* 6. 字体 */}
+                <button onClick={() => { setShowFontMenu(true); setShowMore(false); }}
+                  className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-[var(--theme-border)]/50 active:bg-[var(--theme-border)]">
+                  <div className="w-12 h-12 rounded-xl bg-sky-500 flex items-center justify-center">
+                    <Type className="w-6 h-6 text-white" />
+                  </div>
+                  <span className="text-xs text-[var(--theme-text-secondary)]">字体</span>
                 </button>
                 {/* 6. 搜索 */}
                 {onOpenSearch && (
@@ -308,6 +317,71 @@ export function ChatHeader({
           </button>
         </div>
       </div>
+
+      {/* 字体大小弹窗（手机端宫格里的「字体」） */}
+      {showFontMenu && (() => {
+        const fontSize = gptConfig.chatFontSize || 17
+        const clamp = (n: number) => Math.min(24, Math.max(13, n))
+        const setTo = (next: number) => setGptConfig({ chatFontSize: clamp(next) })
+        // 连点 +/- 时从最新 store 取值，避免闭包里的旧值把步进吞掉
+        const step = (delta: number) => {
+          const current = useConfigStore.getState().gptConfig.chatFontSize || 17
+          setGptConfig({ chatFontSize: clamp(current + delta) })
+        }
+        return (
+          <>
+            <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" onClick={() => setShowFontMenu(false)} />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-[var(--theme-chat-bg)] rounded-2xl p-5 w-[300px] shadow-xl border border-[var(--theme-border)]">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-medium text-[var(--theme-text-primary)]">聊天字体大小</h3>
+                <span className="text-sm font-medium text-[var(--theme-primary)]">{fontSize}px</span>
+              </div>
+
+              <div className="flex items-center gap-3 mb-4">
+                <button
+                  onClick={() => step(-1)}
+                  disabled={fontSize <= 13}
+                  className="w-9 h-9 rounded-lg border border-[var(--theme-border)] flex items-center justify-center text-[var(--theme-text-secondary)] disabled:opacity-40"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  type="range"
+                  min="13"
+                  max="24"
+                  step="1"
+                  value={fontSize}
+                  onChange={(e) => setTo(Number(e.target.value))}
+                  className="flex-1 accent-[var(--theme-primary)] cursor-pointer"
+                />
+                <button
+                  onClick={() => step(1)}
+                  disabled={fontSize >= 24}
+                  className="w-9 h-9 rounded-lg border border-[var(--theme-border)] flex items-center justify-center text-[var(--theme-text-secondary)] disabled:opacity-40"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[var(--theme-input-bg)] border border-[var(--theme-border)] mb-4">
+                <div
+                  className="inline-block px-3 py-2 rounded-lg bg-[var(--theme-bubble-ai)] text-[var(--theme-bubble-ai-text)]"
+                  style={{ fontSize: `${fontSize}px`, lineHeight: 1.45 }}
+                >
+                  预览：这样看起来清楚吗？
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowFontMenu(false)}
+                className="w-full py-2.5 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-medium"
+              >
+                完成
+              </button>
+            </div>
+          </>
+        )
+      })()}
 
       {/* 清理菜单弹窗 */}
       {showClearMenu && (
