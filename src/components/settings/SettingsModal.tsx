@@ -498,7 +498,7 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
                       onChange={(e) => setGptConfig({ temperature: Number(e.target.value) })} 
                       className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-violet-500" />
                     <p className="text-xs text-[var(--theme-text-muted)] mt-1">
-                      默认 1；建议 0.5 ~ 1.2，太高容易胡言乱语（默认值只是初始值，不影响你已有的设置）
+                      默认 0.5；建议 0.5 ~ 1.2，太高容易胡言乱语（这里只是初始值，不会改动你已有的设置）
                     </p>
                   </div>
                   <div>

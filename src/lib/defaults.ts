@@ -30,7 +30,7 @@ export const defaultGptConfig: GptConfig = {
   model: DEFAULT_MODEL,
   maxTokens: 8192,
   systemMessage: '',
-  temperature: 1,
+  temperature: 0.5,
   topP: 1,
   talkCount: 10,
   autoMemoryOrganize: true,
