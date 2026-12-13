@@ -52,6 +52,7 @@ export interface GptConfig {
   talkCount: number  // 上下文轮数
   autoMemoryOrganize: boolean
   memoryOrganizeCount: number  // 记忆整理阈值（每多少条消息触发）
+  chatFontSize: number         // 聊天消息字体大小（px）
 }
 
 /** API 配置 */

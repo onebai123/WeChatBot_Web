@@ -284,12 +284,19 @@ export function ChatHeader({
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowModelSelect(false)} />
                 <div className="absolute right-0 top-full mt-1 bg-[var(--theme-chat-bg)] rounded shadow-lg border border-[var(--theme-border)] py-1 min-w-[200px] max-h-[300px] overflow-y-auto z-50">
-                  {MODEL_OPTIONS.map((m) => (
-                    <button key={m.value} onClick={() => {
-                      useConfigStore.getState().setGptConfig({ model: m.value })
-                      setShowModelSelect(false)
-                    }} className={`w-full px-3 py-1.5 text-xs text-left text-[var(--theme-text-primary)] hover:bg-[var(--theme-border)]/50 ${gptConfig.model === m.value ? 'bg-[var(--theme-primary)]/10 text-[var(--theme-primary)]' : ''}`}>{m.text}</button>
-                  ))}
+                  {(() => {
+                    // 当前模型不在预设列表里时（自定义 / 列表调整后移除），把它作为一项放在最前面，
+                    // 保证用户原来的选择看得见、也点得回来，不会被悄悄替换成列表第一项
+                    const options = MODEL_OPTIONS.some((m) => m.value === gptConfig.model) || !gptConfig.model
+                      ? MODEL_OPTIONS
+                      : [{ value: gptConfig.model, text: `${gptConfig.model}（当前）` }, ...MODEL_OPTIONS]
+                    return options.map((m) => (
+                      <button key={m.value} onClick={() => {
+                        useConfigStore.getState().setGptConfig({ model: m.value })
+                        setShowModelSelect(false)
+                      }} className={`w-full px-3 py-1.5 text-xs text-left text-[var(--theme-text-primary)] hover:bg-[var(--theme-border)]/50 ${gptConfig.model === m.value ? 'bg-[var(--theme-primary)]/10 text-[var(--theme-primary)]' : ''}`}>{m.text}</button>
+                    ))
+                  })()}
                 </div>
               </>
             )}

@@ -77,8 +77,10 @@ interface MessageBubbleProps {
 
 export function MessageBubble({ message, personaId, onTickle, onClearMemory, onReply, searchQuery, isSearchMatch }: MessageBubbleProps) {
   const { recallMessage, personas } = usePersonaStore()
-  const { userInfo } = useConfigStore()
+  const { userInfo, gptConfig } = useConfigStore()
   const { theme } = useThemeStore()
+  // 聊天字号可调（设置 → 主题），老数据没有该字段时回落到 17
+  const chatFontSize = gptConfig.chatFontSize || 17
   const [showMenu, setShowMenu] = useState(false)
   const [copied, setCopied] = useState(false)
   const isUser = message.inversion
@@ -292,9 +294,12 @@ export function MessageBubble({ message, personaId, onTickle, onClearMemory, onR
                 />
               </div>
             )}
-            {/* 文字消息 */}
+            {/* 文字消息（字号可在 设置 → 主题 里调整） */}
             {message.text && message.text !== '[表情]' && message.text !== '请看这张图片' && (
-              <div className="text-[17px] leading-[1.4] whitespace-pre-wrap break-words">
+              <div
+                className="whitespace-pre-wrap break-words"
+                style={{ fontSize: `${chatFontSize}px`, lineHeight: 1.45 }}
+              >
                 {renderText(message.text)}
               </div>
             )}

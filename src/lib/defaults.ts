@@ -30,11 +30,12 @@ export const defaultGptConfig: GptConfig = {
   model: DEFAULT_MODEL,
   maxTokens: 8192,
   systemMessage: '',
-  temperature: 0.5,
+  temperature: 1,
   topP: 1,
   talkCount: 10,
   autoMemoryOrganize: true,
   memoryOrganizeCount: 30,
+  chatFontSize: 17,
 }
 
 export const defaultUserInfo: UserInfo = {

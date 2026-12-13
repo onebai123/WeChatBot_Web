@@ -25,6 +25,8 @@ export const WEAPI_MODELS = [
   { value: 'gpt-6.2-sol', text: 'gpt-6.2-sol *' },
   { value: 'gpt-5.4', text: 'gpt-5.4' },
   { value: 'gpt-4.1', text: 'gpt-4.1' },
+  // gpt-4o 不在 bot-3.34 的列表里，但网页版一直在用，保留可选
+  { value: 'gpt-4o', text: 'gpt-4o *' },
   { value: 'gpt-4o-mini', text: 'gpt-4o-mini' },
   { value: 'doubao-seed-2-0-pro-260215', text: 'doubao-seed-2-0-pro-260215' },
   { value: 'kimi-k3', text: 'kimi-k3 *' },

@@ -5,7 +5,7 @@ import type {
   VisionConfig, OnlineSearchConfig, EmojiConfig, LockScreenConfig 
 } from '@/types'
 import type { AppConfig } from '@/types/appData'
-import { 
+import {
   defaultGptConfig, defaultApiConfig, defaultUserInfo,
   defaultAutoMessageConfig, defaultQuietTimeConfig,
   defaultVisionConfig, defaultOnlineSearchConfig, defaultEmojiConfig, defaultLockScreenConfig
@@ -64,9 +64,10 @@ export const useConfigStore = create<ConfigState>()((set) => ({
   resetGptConfig: () => set({ gptConfig: defaultGptConfig }),
 
   // 数据同步
+  // gpt 用默认值兜底：老数据里没有新加的字段（如 chatFontSize）时不会变成 undefined
   setConfig: (config) => set({
     apiConfig: config.api,
-    gptConfig: config.gpt,
+    gptConfig: { ...defaultGptConfig, ...config.gpt },
     userInfo: config.user,
     autoMessageConfig: config.autoMessage,
     quietTimeConfig: config.quietTime,

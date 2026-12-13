@@ -48,6 +48,15 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
     setCustomApiUrl(apiConfig.apiBaseUrl)
   }, [apiConfig.apiBaseUrl])
 
+  // 打开设置时：如果当前模型不在预设列表里（用户自己填的、或列表调整后被移除的），
+  // 直接进自定义输入模式，避免下拉框把原模型「显示」成列表第一项（会让人以为模型被改掉了）
+  useEffect(() => {
+    if (!open) return
+    setCustomModelMode(!isPresetModel(gptConfig.model))
+    // 只在打开时判定一次，避免用户输入过程中被反复切换
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
   if (!open) return null
 
   const tabs = [
@@ -351,9 +360,9 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
                           if (found && found.url) {
                             setApiConfig({ apiBaseUrl: found.url })
                             setCustomApiUrl(found.url)
-                            // 如果有预设模型，自动选择第一个
+                            // 只有当前还没选模型时才自动选第一个；已有模型不覆盖（升级/切换服务商都不该改掉用户的选择）
                             const models = getModelsForProvider(found.url)
-                            if (models.length > 0) {
+                            if (models.length > 0 && !gptConfig.model) {
                               setGptConfig({ model: models[0].value })
                               setCustomModelMode(false)
                             }
@@ -415,16 +424,22 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
                 {(() => {
                   const providerModels = getModelsForProvider(apiConfig.apiBaseUrl)
                   const hasPresetModels = providerModels.length > 0
-                  
+                  // 当前模型若不在预设列表里（自定义、或列表调整后已移除），仍要显示它本身，
+                  // 不能悄悄回落成列表第一项——那会让用户以为模型被系统改掉了
+                  const modelInList = providerModels.some((m) => m.value === gptConfig.model)
+                  const modelOptions = !gptConfig.model || modelInList
+                    ? providerModels
+                    : [{ value: gptConfig.model, text: `${gptConfig.model}（当前）` }, ...providerModels]
+
                   if (!customModelMode && hasPresetModels) {
                     return (
                       <div className="flex gap-2">
                         <select
-                          value={providerModels.some(m => m.value === gptConfig.model) ? gptConfig.model : providerModels[0]?.value}
+                          value={gptConfig.model}
                           onChange={(e) => setGptConfig({ model: e.target.value })}
                           className={cn(inputClass, 'cursor-pointer flex-1')}
                         >
-                          {providerModels.map((m) => (
+                          {modelOptions.map((m) => (
                             <option key={m.value} value={m.value}>{m.text}</option>
                           ))}
                         </select>
@@ -482,6 +497,9 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
                     <input type="range" min="0" max="2" step="0.1" value={gptConfig.temperature}
                       onChange={(e) => setGptConfig({ temperature: Number(e.target.value) })} 
                       className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-violet-500" />
+                    <p className="text-xs text-[var(--theme-text-muted)] mt-1">
+                      默认 1；建议 0.5 ~ 1.2，太高容易胡言乱语（默认值只是初始值，不影响你已有的设置）
+                    </p>
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -609,6 +627,47 @@ export function SettingsModal({ open, onClose, defaultTab }: SettingsModalProps)
                 <ThemeSwitcher />
               </div>
               
+              {/* 聊天字体大小 */}
+              <div className="bg-[var(--theme-input-bg)] rounded-2xl border border-[var(--theme-border)] p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-500 flex items-center justify-center">
+                      <span className="text-lg">🔠</span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[var(--theme-text-primary)]">聊天字体大小</p>
+                      <p className="text-xs text-[var(--theme-text-muted)]">气泡里的文字，觉得小就调大</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-[var(--theme-text-secondary)]">
+                    {gptConfig.chatFontSize || 17}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={13}
+                  max={24}
+                  step={1}
+                  value={gptConfig.chatFontSize || 17}
+                  onChange={(e) => setGptConfig({ chatFontSize: Number(e.target.value) })}
+                  className="w-full accent-[var(--theme-primary)] cursor-pointer"
+                />
+                <div className="flex justify-between text-[11px] text-[var(--theme-text-muted)]">
+                  <span>小</span>
+                  <span>标准 17</span>
+                  <span>大</span>
+                </div>
+                {/* 实时预览 */}
+                <div className="p-3 rounded-xl bg-[var(--theme-chat-bg)] border border-[var(--theme-border)]">
+                  <div
+                    className="inline-block px-3 py-2 rounded-lg bg-[var(--theme-bubble-ai)] text-[var(--theme-bubble-ai-text)]"
+                    style={{ fontSize: `${gptConfig.chatFontSize || 17}px`, lineHeight: 1.45 }}
+                  >
+                    预览：这是聊天文字的显示效果。
+                  </div>
+                </div>
+              </div>
+
               {/* 小手机模式 */}
               <div className="bg-[var(--theme-input-bg)] rounded-2xl border border-[var(--theme-border)] p-5">
                 <div className="flex items-center justify-between">
