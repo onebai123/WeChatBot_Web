@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { downloadLightweightExport, exportLightweightJson } from '@/lib/dataService'
 import { STORAGE_KEY } from '@/types/appData'
+import { logger } from '@/lib/logger'
+import { getBuildInfo, getStoredDataInfo } from '@/lib/build-info'
 
 export default function ErrorPage({
   error,
@@ -11,9 +13,42 @@ export default function ErrorPage({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  // 页面崩溃说明渲染期已经炸了，这里把错误和版本/数据规模一起记进日志（用户可用下面的按钮导出）
+  // 同一个错误只记一次（开发模式 StrictMode 会让 effect 跑两遍）
+  const loggedRef = useRef<unknown>(null)
   useEffect(() => {
-    console.error('[ErrorBoundary] 页面崩溃:', error)
+    if (loggedRef.current === error) return
+    loggedRef.current = error
+    logger.err('App', '页面崩溃（ErrorBoundary 捕获）', error, {
+      digest: error?.digest ?? null,
+      ...getBuildInfo(),
+      ...getStoredDataInfo(),
+    })
   }, [error])
+
+  const handleExportLogs = () => {
+    try {
+      const head = [
+        '=== WeChatBot Web 日志导出 ===',
+        `导出时间: ${new Date().toLocaleString('zh-CN')}`,
+        `版本信息: ${JSON.stringify({ ...getBuildInfo(), ...getStoredDataInfo() })}`,
+        `崩溃信息: ${error?.name || 'Error'}: ${error?.message || '未知错误'}`,
+        '=== 日志正文 ===',
+        '',
+      ].join('\n')
+      const blob = new Blob([head + logger.export()], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `wechatbot_logs_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch {
+      alert('日志导出失败，请到「日志」面板导出')
+    }
+  }
 
   const hasData = (() => {
     try {
@@ -88,6 +123,14 @@ export default function ErrorPage({
               📥 导出聊天记录（不含图片）
             </button>
           )}
+
+          {/* 导出日志 - 排查用 */}
+          <button
+            onClick={handleExportLogs}
+            className="w-full py-3 px-4 bg-gray-700 hover:bg-gray-800 text-white rounded-xl font-medium text-base transition-colors flex items-center justify-center gap-2"
+          >
+            📝 导出日志（含版本与错误堆栈）
+          </button>
 
           {/* 重试 */}
           <button

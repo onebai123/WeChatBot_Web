@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { X, Trash2, Download, RefreshCw } from 'lucide-react'
 import { logger, type LogEntry, type LogLevel, type LogCategory } from '@/lib/logger'
+import { getBuildInfo, getStoredDataInfo } from '@/lib/build-info'
 import { cn } from '@/lib/utils'
 
 interface LogViewerProps {
@@ -65,12 +66,21 @@ export function LogViewer({ open, onClose }: LogViewerProps) {
   })
 
   const handleExport = () => {
-    const content = logger.export()
-    const blob = new Blob([content], { type: 'text/plain' })
+    // 导出头部带上版本/环境/数据规模，收到日志的人不用再问「你跑的是哪一版」
+    const head = [
+      '=== WeChatBot Web 日志导出 ===',
+      `导出时间: ${new Date().toLocaleString('zh-CN')}`,
+      `版本/环境: ${JSON.stringify({ ...getBuildInfo(), ...getStoredDataInfo() })}`,
+      `日志条数: ${logs.length}`,
+      '=== 日志正文 ===',
+      '',
+    ].join('\n')
+    const content = head + logger.export()
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `wechatbot_logs_${new Date().toISOString().slice(0, 10)}.txt`
+    a.download = `wechatbot_logs_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`
     a.click()
     URL.revokeObjectURL(url)
   }

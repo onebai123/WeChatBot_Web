@@ -6,12 +6,18 @@ import { Sidebar } from '@/components/layout/Sidebar'
 import { SettingsModal } from '@/components/settings/SettingsModal'
 import { PersonaDrawer } from '@/components/persona/PersonaDrawer'
 import { LockScreen } from '@/components/common/LockScreen'
+import { ErrorReporter } from '@/components/providers/ErrorReporter'
 import { usePersonaStore } from '@/store/personaStore'
 import { useConfigStore } from '@/store/configStore'
 import { initializeStores, setupAutoSave } from '@/store/init'
+import { logger } from '@/lib/logger'
+import { getBuildInfo, getStoredDataInfo } from '@/lib/build-info'
 
 // 移动端断点 (sm: 640px)
 const MOBILE_BREAKPOINT = 640
+
+// 启动日志只记一次（开发模式 StrictMode 会让 effect 跑两遍）
+let startupLogged = false
 
 export default function Home() {
   const { personas, activePersonaId, setActive } = usePersonaStore()
@@ -33,9 +39,32 @@ export default function Home() {
     try {
       initializeStores()
       setupAutoSave()
+
+      // 启动指纹：导出日志后据此确认版本、环境与数据规模（不含任何聊天内容）
+      if (!startupLogged) {
+        startupLogged = true
+        const personaState = usePersonaStore.getState()
+        const messageCount = personaState.personas.reduce(
+          (sum, p) => sum + (Array.isArray(p.messages) ? p.messages.length : 0),
+          0
+        )
+        logger.info('App', '启动', {
+          ...getBuildInfo(),
+          ...getStoredDataInfo(),
+          personaCount: personaState.personas.length,
+          messageCount,
+          activePersona: personaState.activePersonaId ? 'set' : 'none',
+        })
+      }
+
       setMounted(true)
     } catch (e) {
       console.error('[Home] 初始化失败:', e)
+      logger.error('App', '初始化失败', {
+        ...getBuildInfo(),
+        error: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+        stack: e instanceof Error && e.stack ? e.stack.split('\n').slice(0, 10).join(' ⏎ ') : undefined,
+      })
       setInitError(e instanceof Error ? e : new Error(String(e)))
     }
   }, [])
@@ -154,6 +183,9 @@ export default function Home() {
 
   return (
     <>
+      {/* 全局异常收集：渲染期崩溃（React #185 / #310 等）也能进日志 */}
+      <ErrorReporter />
+
       {/* 锁屏页面 - 仅客户端渲染 */}
       {mounted && isLocked && (
         <LockScreen onUnlock={() => setIsLocked(false)} />

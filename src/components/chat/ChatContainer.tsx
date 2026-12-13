@@ -14,7 +14,7 @@ import { ImportModal } from '../settings/ImportModal'
 import { ExportModal } from '../settings/ExportModal'
 import { LogViewer } from '../settings/LogViewer'
 import { MemoryPanel } from '../settings/MemoryPanel'
-import { streamChatMessage, sendChatMessage, EmptyResponseError } from '@/lib/api'
+import { streamChatMessage, sendChatMessage, EmptyResponseError, createApiTrace } from '@/lib/api'
 import { generateTickleResponse, organizeMemory, shouldAutoOrganize } from '@/lib/memory'
 import { recognizeImage } from '@/lib/vision'
 import { transcribeAudio } from '@/lib/speech'
@@ -66,8 +66,16 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
   const hasSentInSessionRef = useRef(false)
 
   // 自动选择第一个人设
+  // 注意：必须在 effect 里改状态，绝不能在渲染期间 setActive —— 渲染中 setState 会被
+  // React 判成嵌套更新（生产构建表现为 Minified React error #185），且一旦条件反复成立就会死循环。
   useEffect(() => {
-    if (!activePersonaId && personas.length > 0) {
+    if (personas.length === 0) return
+    const exists = activePersonaId ? personas.some(p => p.id === activePersonaId) : false
+    if (!exists) {
+      chatLog.warn('当前人设不存在，自动切换到第一个人设', {
+        activePersonaId: activePersonaId || '(空)',
+        personaCount: personas.length,
+      })
       setActive(personas[0].id)
     }
   }, [activePersonaId, personas, setActive])
@@ -270,12 +278,32 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
 
     // 构建消息历史（过滤掉记忆整理通知和拍一拍等系统消息）
     const contextMessages = messages
-      .filter((m) => !m.isTickle && !m.text.startsWith('📝 记忆已整理'))
+      .filter((m) => !m.isTickle && !(m.text || '').startsWith('📝 记忆已整理'))
       .slice(-gptConfig.talkCount * 2)
       .map((m) => ({
         role: m.inversion ? 'user' : 'assistant',
-        content: m.text,
+        content: m.text ?? '',
       }))
+
+    // 诊断上下文：出错时一并写进日志，便于用户导出后定位（不含聊天内容）
+    const requestStartedAt = Date.now()
+    const diag = {
+      stage: '准备',
+      model: gptConfig.model,
+      apiBaseUrl: apiConfig.apiBaseUrl,
+      msgCount: messages.length,
+      contextCount: contextMessages.length,
+      tempLogCount: getTempLogs(activePersonaId).length,
+      lastMsgId: '',
+      attempt: 0,
+      chunks: 0,
+      receivedChars: 0,
+      firstChunkMs: 0,
+      withImage: !!imageBase64,
+    }
+
+    // 接口追踪：记录请求体/响应体原文（密钥打码、超长截断），出错时写进日志
+    const apiTrace = createApiTrace()
 
     try {
       let userContent = text
@@ -283,6 +311,7 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
       // 图片识别（仅对真正的 base64 图片，排除表情路径如 /emojis/xxx.gif）
       const isRealImage = imageBase64 && imageBase64.startsWith('data:')
       if (isRealImage && visionConfig.enabled) {
+        diag.stage = '识图'
         showToast('正在识别图片...')
         const imageDescription = await recognizeImage({
           imageBase64,
@@ -296,6 +325,7 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
 
       // 联网搜索
       if (onlineSearchConfig.enabled && !imageBase64) {
+        diag.stage = '联网搜索'
         const searchResult = await processWithSearch({
           userMessage: text,
           searchConfig: onlineSearchConfig,
@@ -307,9 +337,11 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
       }
 
       // 获取最新的消息列表和最后一条消息ID（用于流式更新）
+      diag.stage = '准备请求'
       const latestPersona = usePersonaStore.getState().personas.find(p => p.id === activePersonaId)
       const latestMessages = latestPersona?.messages || []
       const lastMsgId = latestMessages[latestMessages.length - 1]?.id
+      diag.lastMsgId = lastMsgId || '(空)'
 
       // 流式请求（空回复重试：第1次流式 → 第2次流式 → 第3次非流式兜底）
       const chatParams = {
@@ -330,13 +362,28 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
 
       // 阶段一：流式尝试（最多2次）
       for (let attempt = 1; attempt <= MAX_STREAM_RETRIES; attempt++) {
-        apiLog.info(`调用 API [流式]: ${gptConfig.model} (第${attempt}次)`, { url: apiConfig.apiBaseUrl })
+        diag.stage = `流式请求(第${attempt}次)`
+        diag.attempt = attempt
+        diag.chunks = 0
+        diag.receivedChars = 0
+        diag.firstChunkMs = 0
+        const attemptStartedAt = Date.now()
+
+        apiLog.info(`调用 API [流式]: ${gptConfig.model} (第${attempt}次)`, {
+          url: apiConfig.apiBaseUrl,
+          msgs: chatParams.messages.length,
+          maxTokens: gptConfig.maxTokens,
+          temperature: gptConfig.temperature,
+        })
         responseText = ''
-        const stream = streamChatMessage(chatParams)
+        const stream = streamChatMessage(chatParams, apiTrace)
 
         try {
           for await (const chunk of stream) {
+            if (diag.chunks === 0) diag.firstChunkMs = Date.now() - attemptStartedAt
+            diag.chunks += 1
             responseText += chunk
+            diag.receivedChars = responseText.length
             updateMessage(activePersonaId, lastMsgId || '', {
               text: responseText,
               loading: true,
@@ -345,15 +392,17 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
           break
         } catch (e) {
           if (e instanceof EmptyResponseError && attempt < MAX_STREAM_RETRIES) {
-            apiLog.info(`流式空回复，第${attempt}次重试...`)
+            apiLog.info(`流式空回复，第${attempt}次重试...`, { ...diag })
             continue
           }
           if (e instanceof EmptyResponseError) {
             // 阶段二：降级非流式兜底
             apiLog.info('流式重试均为空回复，降级为非流式请求')
+            diag.stage = '非流式兜底'
             try {
-              const result = await sendChatMessage(chatParams)
+              const result = await sendChatMessage(chatParams, apiTrace)
               responseText = result.content
+              diag.receivedChars = responseText.length
               updateMessage(activePersonaId, lastMsgId || '', {
                 text: responseText,
                 loading: true,
@@ -366,7 +415,12 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
           throw e
         }
       }
-      apiLog.info(`收到回复: ${responseText.length} 字符`)
+      apiLog.info(`收到回复: ${responseText.length} 字符`, {
+        chunks: diag.chunks,
+        firstChunkMs: diag.firstChunkMs,
+        attempt: diag.attempt,
+        totalMs: Date.now() - requestStartedAt,
+      })
 
       // 检查是否有 [tickle] 指令
       if (responseText.includes('[tickle]')) {
@@ -482,7 +536,7 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
             })
           }
         } catch (e) {
-          emojiLog.error('发送表情失败', { error: e instanceof Error ? e.message : String(e) })
+          emojiLog.err('发送表情失败', e, { stage: diag.stage })
         }
       }
 
@@ -492,7 +546,16 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : '发送失败'
-      apiLog.error('API 调用失败', { error: errorMessage })
+      // 现场全记：错误 name/message/stack + 走到哪一步 + 已收字数/分片/首字耗时 + 模型与数据规模
+      // request 里是接口原文（请求体 / 响应体 / 状态码，密钥已打码、超长截断）
+      apiLog.err(`API 调用失败: ${errorMessage}`, error, {
+        ...diag,
+        model: gptConfig.model,
+        apiBaseUrl: apiConfig.apiBaseUrl,
+        durationMs: Date.now() - requestStartedAt,
+        personas: personas.length,
+        request: apiTrace,
+      })
       const errPersona = usePersonaStore.getState().personas.find(p => p.id === activePersonaId)
       const errMessages = errPersona?.messages || []
       const errLastMsgId = errMessages[errMessages.length - 1]?.id
@@ -852,12 +915,8 @@ export function ChatContainer({ onMenuClick, showMenuButton, onLock }: ChatConta
     return () => autoMessageTimer.stop()
   }, [autoMessageConfig.enabled, autoMessageConfig.minInterval, autoMessageConfig.maxInterval, apiConfig.apiKey, activePersonaId, handleAutoMessage])
 
-  // 如果没有当前人设，尝试自动选择第一个
+  // 没有当前人设时先显示占位；人设的选择由上面的 effect 负责（渲染期不能 setState）
   if (!currentPersona) {
-    if (personas.length > 0) {
-      // 有人设但没选中，自动选择第一个
-      setActive(personas[0].id)
-    }
     return (
       <div className="flex-1 flex items-center justify-center bg-[var(--theme-chat-bg)]">
         <div className="text-gray-400">加载中...</div>
